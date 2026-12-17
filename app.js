@@ -163,6 +163,7 @@ function taskItem(task) {
 
 function render() {
   const tasks = visibleTasks();
+  setBadge("tasks", state.tasks.filter((t) => t.urgent).length, state.tasks.some((t) => t.overdue));
   $("task-list").replaceChildren(...tasks.map(taskItem));
   const urgent = state.tasks.filter((t) => t.urgent).length;
   const overdue = state.tasks.filter((t) => t.overdue).length;
@@ -350,6 +351,49 @@ $("e-delete").onclick = () => {
   else if (confirm(`Видалити «${task.title}»?`)) remove();
 };
 
+// ---------- лічильники на вкладках ----------
+// Бот мовчить і push-сповіщень немає, тож що чекає уваги, видно з вкладок:
+// Задачі — термінові (червоне, якщо є прострочені), Кошик — що купити, Фінанси — операції на підтвердження,
+// Ачівки й Огляд — нове з часу, коли вкладку відкривали востаннє (на цьому пристрої).
+function setBadge(screen, count, alert = false) {
+  const badge = document.querySelector(`.tabs [data-screen="${screen}"] .badge`);
+  badge.textContent = count > 99 ? "99+" : String(count);
+  badge.hidden = !count;
+  badge.classList.toggle("alert", alert);
+}
+
+const nowSec = () => Math.floor(Date.now() / 1000);
+function seenAt(screen) {
+  try {
+    const saved = Number(localStorage.getItem(`seen:${screen}`));
+    if (saved) return saved;
+    localStorage.setItem(`seen:${screen}`, nowSec()); // перший запуск: старе не вважаємо новим
+  } catch { /* приватний режим */ }
+  return nowSec();
+}
+function markSeen(screen) {
+  try { localStorage.setItem(`seen:${screen}`, nowSec()); } catch { /* приватний режим */ }
+}
+
+// Скільки моментів (unix s) новіші за останній перегляд; відкрита вкладка — уже переглянута
+function newSince(screen, times) {
+  if ($(screen).classList.contains("active")) {
+    markSeen(screen);
+    return 0;
+  }
+  const seen = seenAt(screen);
+  return times.filter((t) => t > seen).length;
+}
+
+// Усі вкладки разом: при відкритті й поверненні в застосунок, щоб лічильники були свіжі
+function refreshAll() {
+  load();
+  loadShopping();
+  loadFinance();
+  loadAchievements();
+  loadOverview();
+}
+
 // ---------- вкладки ----------
 const tabs = document.querySelectorAll(".tabs button");
 tabs.forEach((button) => {
@@ -361,5 +405,6 @@ tabs.forEach((button) => {
 });
 
 // Дані могли змінитись (нові операції з банку, задачі з розкладу), поки застосунок був згорнутий
-document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
-load();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshAll(); });
+// Інші модулі оголошують свої load*() у наступних скриптах: запускаємо, коли сторінка дочитана
+document.addEventListener("DOMContentLoaded", refreshAll);

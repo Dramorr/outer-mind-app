@@ -36,6 +36,7 @@ function achItem(a) {
 
 function renderAchievements() {
   const d = ach.data;
+  setBadge("achievements", newSince("achievements", d.achievements.map((a) => a.unlocked_at || 0)));
   const into = d.xp - d.level_xp;
   const need = d.next_xp - d.level_xp;
   $("a-level").textContent = d.level;
@@ -69,6 +70,3 @@ document.querySelectorAll("#a-filter button").forEach((button) => {
   button.onclick = () => { ach.filter = button.dataset.filter; renderAchievements(); };
 });
 document.querySelector('.tabs [data-screen="achievements"]').addEventListener("click", loadAchievements);
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && $("achievements").classList.contains("active")) loadAchievements();
-});

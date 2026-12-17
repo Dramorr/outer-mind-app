@@ -80,12 +80,12 @@ async function loadOverview() {
       list.append(li);
     }
     $("o-empty").hidden = items.length > 0;
+    // червоне, якщо серед нового є попередження
+    const fresh = newSince("overview", items.map((item) => item.ts));
+    setBadge("overview", fresh, items.slice(0, fresh).some((item) => item.kind === "alert"));
   } catch (error) {
     banner(error instanceof TypeError ? "Бот офлайн: сервер не відповідає. Спробуй пізніше." : error.message);
   }
 }
 
 document.querySelector('.tabs [data-screen="overview"]').addEventListener("click", loadOverview);
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && $("overview").classList.contains("active")) loadOverview();
-});

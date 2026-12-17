@@ -195,6 +195,15 @@ main {
 }
 .tabs button span { font-size: 11px; }
 .tabs button.on { color: var(--accent); }
+.tabs button { position: relative; }
+.tabs .badge {
+  position: absolute; top: 3px; left: calc(50% + 7px);
+  min-width: 20px; height: 18px; padding: 0 4px;
+  border-radius: 4px; border: 2px solid var(--bg);
+  background: var(--accent); color: var(--accent-text);
+  font-size: 11px; line-height: 14px; font-weight: 400; text-align: center;
+}
+.tabs .badge.alert { background: var(--danger); color: #fff; }
 
 /* ---------- фінанси ---------- */
 #finance > * + * { margin-top: 12px; }

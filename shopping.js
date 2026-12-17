@@ -38,6 +38,7 @@ function shopItem(item) {
 }
 
 function renderShopping() {
+  setBadge("shopping", shop.need.length);
   $("s-need").replaceChildren(...shop.need.map(shopItem));
   $("s-bought").replaceChildren(...shop.bought.map(shopItem));
   $("s-bought-box").hidden = shop.bought.length === 0;
@@ -137,6 +138,3 @@ $("s-clear").onclick = () => {
 };
 
 document.querySelector('.tabs [data-screen="shopping"]').addEventListener("click", loadShopping);
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && $("shopping").classList.contains("active")) loadShopping();
-});

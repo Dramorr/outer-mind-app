@@ -84,6 +84,7 @@ function opItem(tx, { pending = false } = {}) {
 
 function renderFinance() {
   const d = fin.data;
+  setBadge("finance", d.pending.length, true);
   const t = d.today;
 
   // сьогодні
@@ -373,8 +374,5 @@ document.querySelectorAll("#f-group button").forEach((button) => {
 $("f-prev").onclick =() => { fin.month = shiftMonth(fin.data.month.key, -1); loadFinance(); };
 $("f-next").onclick = () => { fin.month = shiftMonth(fin.data.month.key, 1); loadFinance(); };
 
-// Вкладку вантажимо, коли її відкрили, і оновлюємо при поверненні в застосунок
+// Вкладку оновлюємо, коли її відкрили; при старті й поверненні в застосунок — refreshAll() з app.js
 document.querySelector('.tabs [data-screen="finance"]').addEventListener("click", loadFinance);
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && $("finance").classList.contains("active")) loadFinance();
-});
