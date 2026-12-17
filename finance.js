@@ -91,7 +91,7 @@ function renderFinance() {
   if (t.daily !== null) $("f-today").append(el("span", "of", ` / ${money(t.daily)}`));
   barFill($("f-today-bar"), t.spent, t.daily ?? 0);
   $("f-today-bar").parentElement.hidden = t.daily === null;
-  $("f-days").textContent = `днів до кінця місяця: ${t.days_left}`;
+  $("f-days").textContent = `ще ${t.days_left} ${plural(t.days_left, "день", "дні", "днів")} у місяці`;
   $("f-month-line").textContent = t.limits_total
     ? `За місяць: ${money(t.month_spent)} з ${money(t.limits_total)}`
     : `За місяць: ${money(t.month_spent)} · ліміти не задано`;
