@@ -1,5 +1,10 @@
 /* Своя темна тема, тема Telegram не підхоплюється. Кольори — з палітри значків (badges.js):
-   нічне фіолетове поле, золото як акцент, зелень, вогонь. Шрифти: Tiny5 (піксельний, з кирилицею) — заголовки, кнопки й числа, Rubik — текст. */
+   нічне фіолетове поле, золото як акцент, зелень, вогонь. Шрифти: Departure Mono (піксельний, з кирилицею, fonts/) — заголовки, вкладки, кнопки; Rubik — текст і числа. */
+@font-face {
+  font-family: "Departure Mono";
+  src: url("fonts/DepartureMono-Regular.woff2?v=1") format("woff2");
+  font-display: swap;
+}
 :root {
   color-scheme: dark;
   --bg: #1b1529;          /* панелі, вкладки */
@@ -16,7 +21,7 @@
   --magic: #7fc8ff;
   --line: #3a3054;
   --shadow: #0a0710;
-  --pixel: "Tiny5", "Rubik", system-ui, sans-serif;
+  --pixel: "Departure Mono", ui-monospace, monospace;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -53,9 +58,10 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); }
 input[type="date"], input[type="time"] { color-scheme: dark; }
 textarea { resize: vertical; }
 
-/* Tiny5 лише для слів: цифри в нього неоднозначні (8, 9, 3), тож суми, XP і рівень — Rubik */
+/* Піксельний шрифт — для слів інтерфейсу; суми, XP і рівень лишаються в Rubik: так їх швидше читати.
+   Сітка Departure Mono — 11 px: найчіткіше на 11 / 16.5 / 22 px */
 h1, h2, h3, .section, .tabs button span, .month-nav h3,
-.primary, .segments button { font-family: var(--pixel); font-weight: 400; letter-spacing: .2px; }
+.primary, .segments button { font-family: var(--pixel); font-weight: 400; letter-spacing: 0; }
 
 main {
   flex: 1 1 auto; min-height: 0; min-width: 0;
@@ -69,7 +75,7 @@ main {
   background: var(--section); border: 2px solid var(--line); border-radius: 10px; padding: 14px;
   box-shadow: 0 3px 0 var(--shadow);
 }
-.card h2 { margin: 0 0 6px; font-size: 18px; }
+.card h2 { margin: 0 0 6px; font-size: 16.5px; }
 .muted { margin: 0; color: var(--hint); }
 .banner {
   margin: 0 0 12px; padding: 12px 14px; border-radius: 10px;
@@ -100,7 +106,7 @@ main {
   display: flex; gap: 6px; margin: 14px 0 0;
   padding: 4px; background: var(--bg); border: 2px solid var(--line); border-radius: 10px;
 }
-.segments button { flex: 1; border: 0; background: none; border-radius: 6px; padding: 7px 4px; color: var(--hint); font-size: 15px; }
+.segments button { flex: 1; border: 0; background: none; border-radius: 6px; padding: 7px 4px; color: var(--hint); font-size: 13.75px; }
 .segments button.on { background: var(--accent); color: var(--accent-text); box-shadow: 0 2px 0 #9a5e18; }
 .segments button:not(.on) .px { filter: grayscale(.6) opacity(.7); }
 
@@ -134,7 +140,7 @@ main {
   border: 0; border-radius: 8px; padding: 11px 14px; cursor: pointer; font-weight: 500;
   transition: transform .08s, box-shadow .08s;
 }
-.primary { background: var(--accent); color: var(--accent-text); box-shadow: 0 3px 0 #9a5e18; font-size: 18px; font-weight: 400; }
+.primary { background: var(--accent); color: var(--accent-text); box-shadow: 0 3px 0 #9a5e18; font-size: 16.5px; font-weight: 400; }
 .primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #9a5e18; }
 .danger { background: none; color: var(--danger); }
 .ghost { background: var(--field); color: var(--hint); flex: none; border: 2px solid var(--line); }
@@ -156,7 +162,7 @@ main {
   display: grid; gap: 10px;
   animation: sheet-up .18s ease-out;
 }
-.sheet h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.sheet h2 { margin: 0; font-size: 16.5px; overflow-wrap: anywhere; }
 .sheet label { display: grid; gap: 6px; font-size: 14px; color: var(--hint); }
 .sheet .label { font-size: 14px; color: var(--hint); }
 .row { display: flex; gap: 8px; align-items: center; }
@@ -187,13 +193,13 @@ main {
   padding: 8px 0 10px; border: 0; background: none; color: var(--hint);
   cursor: pointer;
 }
-.tabs button span { font-size: 14px; }
+.tabs button span { font-size: 11px; }
 .tabs button.on { color: var(--accent); }
 
 /* ---------- фінанси ---------- */
 #finance > * + * { margin-top: 12px; }
 .small { font-size: 13px; }
-.section { margin: 18px 2px 8px; font-size: 18px; }
+.section { margin: 18px 2px 8px; font-size: 16.5px; }
 .budget-head { display: flex; justify-content: space-between; }
 .big { font-size: 32px; font-weight: 600; margin: 2px 0 8px; color: var(--accent); line-height: 1.1; }
 .big .of { font-size: 18px; font-weight: 400; color: var(--hint); }
@@ -211,7 +217,7 @@ main {
 .segments.tight { margin: 0; }
 
 .month-nav { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; }
-.month-nav h3 { margin: 0; font-size: 20px; }
+.month-nav h3 { margin: 0; font-size: 16.5px; }
 .totals { display: flex; gap: 12px; margin-bottom: 10px; }
 .totals div { flex: 1; display: grid; gap: 2px; }
 .totals b { font-size: 20px; font-weight: 600; }
