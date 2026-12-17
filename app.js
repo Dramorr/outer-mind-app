@@ -5,10 +5,12 @@ tg?.ready();
 tg?.expand();
 
 // ---------- адреса API ----------
-// Бот працює на ноуті за тунелем (ngrok або Cloudflare). Його хост бот передає параметром:
-// ?api=… (кнопка «Хаб» і кнопки під сповіщеннями), закодованим base64url; startapp=… теж розуміємо.
-function apiBase() {
-  const value = new URLSearchParams(location.search).get("api") || tg?.initDataUnsafe?.start_param || "";
+// Хост API бот передає параметром ?api=<base64url> (кнопка «Хаб» у чаті); startapp=<base64url> теж розуміємо.
+// Main Mini App з профілю чи списку чатів відкривається без параметра: поле адреси в @BotFather для нього закоротке.
+// Тому знайдений параметр застосунок запам'ятовує (CloudStorage Telegram і localStorage) і далі бере звідти.
+const API_KEY = "api";
+
+function decodeApi(value) {
   if (!value) return "";
   if (value.startsWith("http")) return value.replace(/\/$/, ""); // локальна розробка
   try {
@@ -18,9 +20,41 @@ function apiBase() {
     return "";
   }
 }
-const API = apiBase();
+
+const hasCloud = () => Boolean(tg?.CloudStorage && tg.isVersionAtLeast?.("6.9"));
+
+function cloudGet(key) {
+  return new Promise((resolve) => {
+    if (!hasCloud()) return resolve("");
+    setTimeout(() => resolve(""), 3000); // відповіді може й не бути
+    try {
+      tg.CloudStorage.getItem(key, (error, value) => resolve(error ? "" : value || ""));
+    } catch {
+      resolve("");
+    }
+  });
+}
+
+function rememberApi(value) {
+  try { localStorage.setItem(API_KEY, value); } catch { /* приватний режим */ }
+  try { if (hasCloud()) tg.CloudStorage.setItem(API_KEY, value); } catch { /* старий клієнт */ }
+}
+
+let API = "";
+const apiReady = (async () => {
+  const launched = new URLSearchParams(location.search).get("api") || tg?.initDataUnsafe?.start_param || "";
+  if (decodeApi(launched)) {
+    if (!launched.startsWith("http")) rememberApi(launched);
+    return (API = decodeApi(launched));
+  }
+  let saved = "";
+  try { saved = localStorage.getItem(API_KEY) || ""; } catch { /* приватний режим */ }
+  if (!decodeApi(saved)) saved = await cloudGet(API_KEY);
+  return (API = decodeApi(saved));
+})();
 
 async function api(method, path, body) {
+  await apiReady;
   const response = await fetch(API + path, {
     method,
     headers: {
@@ -143,8 +177,8 @@ function render() {
 }
 
 async function load() {
-  if (!API) {
-    banner("Відкрий застосунок кнопкою «Хаб» у чаті з ботом: так він дізнається, де бот.");
+  if (!(await apiReady)) {
+    banner("Відкрий застосунок один раз кнопкою «Хаб» у чаті з ботом: так він дізнається й запам'ятає, де бот.");
     return;
   }
   try {
@@ -154,7 +188,7 @@ async function load() {
     render();
   } catch (error) {
     banner(error instanceof TypeError
-      ? "Бот офлайн: ноут вимкнено або бот не запущено. Спробуй пізніше."
+      ? "Бот офлайн: сервер не відповідає. Спробуй пізніше."
       : error.message);
   }
 }

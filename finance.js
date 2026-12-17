@@ -44,14 +44,14 @@ function barFill(node, part, total) {
 
 // ---------- завантаження ----------
 async function loadFinance() {
-  if (!API) return;
+  if (!(await apiReady)) return;
   try {
     fin.data = await api("GET", "/api/finance" + (fin.month ? `?month=${fin.month}` : ""));
     fin.loaded = true;
     banner("");
     renderFinance();
   } catch (error) {
-    banner(error instanceof TypeError ? "Бот офлайн: ноут вимкнено або бот не запущено. Спробуй пізніше." : error.message);
+    banner(error instanceof TypeError ? "Бот офлайн: сервер не відповідає. Спробуй пізніше." : error.message);
   }
 }
 

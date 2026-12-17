@@ -57,7 +57,7 @@ function dayLabel(ts) {
 }
 
 async function loadOverview() {
-  if (!API) return;
+  if (!(await apiReady)) return;
   try {
     const { items } = await api("GET", "/api/overview");
     banner("");
@@ -81,7 +81,7 @@ async function loadOverview() {
     }
     $("o-empty").hidden = items.length > 0;
   } catch (error) {
-    banner(error instanceof TypeError ? "Бот офлайн: ноут вимкнено або бот не запущено. Спробуй пізніше." : error.message);
+    banner(error instanceof TypeError ? "Бот офлайн: сервер не відповідає. Спробуй пізніше." : error.message);
   }
 }
 

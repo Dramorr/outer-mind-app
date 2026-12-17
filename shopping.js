@@ -4,13 +4,13 @@
 const shop = { need: [], bought: [] };
 
 async function loadShopping() {
-  if (!API) return;
+  if (!(await apiReady)) return;
   try {
     Object.assign(shop, await api("GET", "/api/shopping"));
     banner("");
     renderShopping();
   } catch (error) {
-    banner(error instanceof TypeError ? "Бот офлайн: ноут вимкнено або бот не запущено. Спробуй пізніше." : error.message);
+    banner(error instanceof TypeError ? "Бот офлайн: сервер не відповідає. Спробуй пізніше." : error.message);
   }
 }
 
