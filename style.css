@@ -221,6 +221,12 @@ main {
 }
 .bar i.warn { background-color: var(--warn); }
 .bar i.over { background-color: var(--danger); }
+.subs-card { display: grid; gap: 4px; width: 100%; text-align: left; cursor: pointer; color: var(--text); }
+.subs-card:active { transform: translateY(1px); }
+.subs-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.subs-head b { font-weight: 400; color: var(--accent); white-space: nowrap; }
+.sheet .ops { margin: 0; }
+.sub-next { color: var(--accent); }
 .money-row { display: flex; justify-content: space-between; margin-top: 10px; }
 .link { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; font-size: 16.5px; }
 .segments.tight { margin: 0; }
@@ -280,6 +286,15 @@ main {
 .ach .bar { height: 8px; margin: 6px 0 0; }
 .ach .meta { font-size: 11px; color: var(--hint); margin-top: 4px; }
 .ach.locked .ico { filter: grayscale(.75) brightness(.75); }
+.ach { cursor: pointer; }
+#a-new { width: 100%; }
+.glyphs { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; }
+.glyphs button {
+  padding: 2px; border: 2px solid var(--line); border-radius: 8px; background: var(--field); cursor: pointer;
+}
+.glyphs button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--field)); }
+.glyphs svg { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.metric-hint { margin: 0; }
 .ach .xp { flex: none; font-size: 13.75px; color: var(--accent); font-weight: 400; }
 .xp-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .xp-log li { display: flex; justify-content: space-between; gap: 8px; font-size: 13.75px; padding: 6px 2px; border-bottom: 1px solid var(--line); }

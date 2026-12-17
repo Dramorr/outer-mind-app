@@ -99,6 +99,8 @@ function renderFinance() {
   $("f-cash").replaceChildren(icon("coin", d.cash === null ? "Готівка: задати" : `Готівка: ${money(d.cash)}`));
   $("f-balance-btn").hidden = !d.has_mono;
 
+  renderSubsCard(d.subscriptions || (d.subscriptions = { items: [], total: 0 })); // старий бот — без платежів
+
   // на підтвердження
   $("f-pending-box").hidden = d.pending.length === 0;
   $("f-pending").replaceChildren(...d.pending.map((tx) => opItem(tx, { pending: true })));
@@ -318,6 +320,135 @@ function editLimit(category, current) {
   amountSheet(`Ліміт: ${catLabel(category)}`, "На місяць. 0 — прибрати ліміт.", current,
     (amount) => api("PUT", "/api/finance/limits", { category, amount }), catIcon(category));
 }
+
+// ---------- щомісячні платежі ----------
+// Кожна дія API повертає весь список {items, total}; items — від найближчого списання
+const MONTH_GEN = ["січня", "лютого", "березня", "квітня", "травня", "червня",
+  "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"];
+
+function whenLabel(sub) {
+  if (sub.days_left === 0) return "сьогодні";
+  if (sub.days_left === 1) return "завтра";
+  const [, m, d] = sub.next.split("-").map(Number);
+  return `${d} ${MONTH_GEN[m - 1]}`;
+}
+
+function renderSubsCard(subs) {
+  $("f-subs-total").textContent = subs.items.length ? `${money(subs.total)} / міс` : "";
+  const next = subs.items[0];
+  $("f-subs-line").textContent = next
+    ? `${subs.items.length} ${plural(subs.items.length, "платіж", "платежі", "платежів")} · найближчий: ${next.title}, ${whenLabel(next)}`
+    : "Підписки, зв'язок, кредит: додай, щоб бачити, скільки йде щомісяця.";
+}
+
+function subsChanged(subs) {
+  fin.data.subscriptions = subs;
+  renderSubsCard(subs);
+}
+
+function subsSheet() {
+  const subs = fin.data.subscriptions;
+  openSheet((form) => {
+    const head = el("h2");
+    head.append(icon("cycle", "Щомісячні платежі"));
+    form.append(head);
+    form.append(el("p", "muted small", subs.items.length
+      ? `Разом ${money(subs.total)} на місяць · ${money(subs.total * 12)} на рік`
+      : "Поки порожньо."));
+    const list = el("ul", "ops");
+    list.append(...subs.items.map((sub) => {
+      const li = el("li", "op");
+      li.append(icoCell("calendar"));
+      const body = el("div", "body");
+      body.append(el("div", "place", sub.title));
+      const meta = el("div", "cat");
+      meta.append(`${sub.day} числа · `, el("span", "sub-next", whenLabel(sub)));
+      body.append(meta);
+      li.append(body, el("span", "sum", money(sub.amount)));
+      li.onclick = () => subEditor(sub);
+      return li;
+    }));
+    form.append(list);
+    const add = el("button", "primary", "Додати платіж");
+    add.type = "button";
+    add.onclick = () => subEditor(null);
+    form.append(add);
+  });
+}
+
+// sub = null — новий платіж
+function subEditor(sub) {
+  openSheet((form) => {
+    const head = el("h2");
+    head.append(icon("cycle", sub ? "Платіж" : "Новий платіж"));
+    const field = (label, input) => {
+      const wrap = el("label", "", label);
+      wrap.append(input);
+      return wrap;
+    };
+    const title = el("input");
+    title.maxLength = 60;
+    title.placeholder = "Netflix, інтернет, кредит…";
+    title.value = sub?.title || "";
+    const amount = el("input");
+    amount.inputMode = "decimal";
+    amount.placeholder = "Сума, ₴";
+    amount.value = sub ? String(sub.amount / 100).replace(".", ",") : "";
+    const day = el("input");
+    day.type = "number";
+    day.min = 1;
+    day.max = 31;
+    day.inputMode = "numeric";
+    day.placeholder = "1–31";
+    day.value = sub?.day || "";
+    const error = el("p", "error");
+    error.hidden = true;
+    const row = el("div", "row");
+    const back = el("button", "ghost");
+    back.type = "button";
+    back.setAttribute("aria-label", "До списку");
+    back.innerHTML = iconHtml("arrow_l");
+    back.onclick = subsSheet;
+    const save = el("button", "primary", "Зберегти");
+    save.type = "submit";
+    row.append(back, save);
+    form.append(head, field("Назва", title), field("Сума на місяць", amount),
+      field("Якого числа списується", day), error, row);
+    if (sub) {
+      const del = el("button", "danger");
+      del.type = "button";
+      del.append(icon("bin", "Видалити платіж"));
+      del.onclick = () => {
+        const go = () => run(async () => {
+          subsChanged(await api("DELETE", `/api/finance/subscriptions/${sub.id}`));
+          haptic("warning");
+          subsSheet();
+        });
+        if (tg?.showConfirm) tg.showConfirm(`Видалити «${sub.title}»?`, (ok) => ok && go());
+        else if (confirm(`Видалити «${sub.title}»?`)) go();
+      };
+      form.append(del);
+    }
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      const body = { title: title.value, amount: amount.value.trim(), day: Number(day.value) };
+      try {
+        subsChanged(sub
+          ? await api("PATCH", `/api/finance/subscriptions/${sub.id}`, body)
+          : await api("POST", "/api/finance/subscriptions", body));
+        haptic("success");
+        subsSheet();
+      } catch (e) {
+        haptic("error");
+        error.textContent = e instanceof TypeError ? "Бот офлайн" : e.message;
+        error.hidden = false;
+      }
+    };
+    if (!sub) setTimeout(() => title.focus(), 50);
+  });
+}
+
+$("f-subs").onclick = () => { if (fin.data) subsSheet(); };
 
 // ---------- дії ----------
 function confirmOp(tx, category) {

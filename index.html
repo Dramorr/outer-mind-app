@@ -8,7 +8,7 @@
   <title>Outer Mind</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="preload" href="fonts/DepartureMono-Regular.woff2?v=1" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=202612172100">
+  <link rel="stylesheet" href="style.css?v=202612180100">
 </head>
 <body>
   <main>
@@ -38,7 +38,7 @@
 
     <section class="screen" id="shopping">
       <form class="add card" id="s-add" autocomplete="off">
-        <textarea id="s-text" rows="1" maxlength="3000" placeholder="Що купити? Молоко, хліб, яйця…"></textarea>
+        <textarea id="s-text" rows="1" maxlength="3000" placeholder="Додай новий товар в кошик"></textarea>
         <button class="primary" type="submit" data-icon="basket" hidden id="s-add-btn">Додати в кошик</button>
       </form>
       <p class="summary" id="s-summary"></p>
@@ -68,6 +68,11 @@
         </div>
         <div class="muted small" id="f-balance" hidden></div>
       </div>
+
+      <button type="button" class="card subs-card" id="f-subs">
+        <span class="subs-head"><span data-icon="cycle">Щомісячні платежі</span><b id="f-subs-total"></b></span>
+        <span class="muted small" id="f-subs-line"></span>
+      </button>
 
       <div id="f-pending-box" hidden>
         <h3 class="section" data-icon="hourglass">Підтвердити</h3>
@@ -124,6 +129,8 @@
         <div class="muted small" id="a-count"></div>
       </div>
 
+      <button type="button" class="primary" id="a-new" data-icon="quill">Нова ачівка</button>
+
       <div class="segments tight" id="a-filter">
         <button type="button" data-filter="progress" data-icon="target" class="on">Попереду</button>
         <button type="button" data-filter="done" data-icon="trophy">Отримані</button>
@@ -131,7 +138,7 @@
       <ul class="achs" id="a-list"></ul>
       <p class="empty" id="a-empty" hidden></p>
 
-      <h3 class="section" data-icon="sparkle">Останні XP</h3>
+      <h3 class="section" data-icon="sparkle" id="a-recent-head">Останні XP</h3>
       <ul class="xp-log" id="a-recent"></ul>
     </section>
 
@@ -191,12 +198,12 @@
     <button data-screen="overview" data-icon="letter"><span>Огляд</span><b class="badge" hidden></b></button>
   </nav>
 
-  <script src="badges.js?v=202612172100"></script>
-  <script src="icons.js?v=202612172100"></script>
-  <script src="app.js?v=202612172100"></script>
-  <script src="finance.js?v=202612172100"></script>
-  <script src="shopping.js?v=202612172100"></script>
-  <script src="achievements.js?v=202612172100"></script>
-  <script src="overview.js?v=202612172100"></script>
+  <script src="badges.js?v=202612180100"></script>
+  <script src="icons.js?v=202612180100"></script>
+  <script src="app.js?v=202612180100"></script>
+  <script src="finance.js?v=202612180100"></script>
+  <script src="shopping.js?v=202612180100"></script>
+  <script src="achievements.js?v=202612180100"></script>
+  <script src="overview.js?v=202612180100"></script>
 </body>
 </html>
