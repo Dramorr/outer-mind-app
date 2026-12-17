@@ -295,8 +295,6 @@ main {
 .glyphs button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--field)); }
 .glyphs svg { display: block; width: 100%; height: auto; image-rendering: pixelated; }
 .metric-hint { margin: 0; }
-.paint { width: 100%; color: var(--accent); }
-.paint:disabled { opacity: .7; }
 .ach .xp { flex: none; font-size: 13.75px; color: var(--accent); font-weight: 400; }
 .xp-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .xp-log li { display: flex; justify-content: space-between; gap: 8px; font-size: 13.75px; padding: 6px 2px; border-bottom: 1px solid var(--line); }
