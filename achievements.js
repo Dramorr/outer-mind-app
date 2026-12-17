@@ -30,6 +30,8 @@ function achItem(a) {
   if (a.unlocked_at) {
     const when = new Date(a.unlocked_at * 1000).toLocaleDateString("uk-UA", { day: "numeric", month: "long", year: "numeric" });
     body.append(el("div", "meta", `Отримано ${when}`));
+  } else if (isBinary(a)) {
+    body.append(el("div", "meta", "Ще не виконано"));
   } else {
     const bar = el("div", "bar");
     const fill = document.createElement("i");
@@ -80,7 +82,7 @@ function renderAchievements() {
 const pickableGlyphs = () => Object.keys(GLYPHS).filter((g) => g !== "mystery");
 
 // символ за словами назви, далі опису (словник glyph_words з API, той самий підбір, що badges.py у бота);
-// збігу немає — символ лічильника, для ручної — зірка
+// збігу немає — символ лічильника (давні auto), інакше зірка
 const wordsOf = (text) => " " + (text.toLowerCase().replace(/[’ʼ`]/g, "'")
   .match(/[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu) || []).join(" ");
 function guessGlyph(title, description, kind, metric) {
@@ -93,12 +95,13 @@ function guessGlyph(title, description, kind, metric) {
   return (kind === "auto" && ach.data.metrics.find((m) => m.key === metric)?.glyph) || "star";
 }
 
-// a = null — нова ачівка
+// одиниці прогресу ручної ачівки; "" — без прогресу: ціль 1, виконав чи ні
+const UNITS = ["разів", "днів", "₴", "сторінок", "книг", "км", "кроків", "годин", "хвилин", "кг", "тренувань", "задач"];
+const isBinary = (a) => a.kind === "manual" && !a.unit && a.target === 1;
+
+// a = null — нова ачівка. Нові — лише ручні; давні з лічильником (auto) лишаються, їх можна правити
 function achEditor(a) {
-  const metrics = ach.data.metrics;
-  const draft = a
-    ? { ...a }
-    : { kind: "auto", metric: metrics[0].key, glyph: null, xp: DEFAULT_XP };
+  const draft = a ? { ...a } : { kind: "manual", glyph: null, xp: DEFAULT_XP };
   const locked = Boolean(a?.unlocked_at);
 
   openSheet((form) => {
@@ -120,81 +123,77 @@ function achEditor(a) {
         node.value = value ?? "";
         return node;
       };
-      const title = input(a?.title, { maxLength: 60, placeholder: "Назва: «Скарбничка», «Книголюб»…" });
+      const title = input(a?.title, { maxLength: 60, placeholder: "«Скарбничка», «Книголюб»…" });
       const desc = input(a?.description, { maxLength: 200, placeholder: "Опис (необов'язково)" });
-      form.append(field("Назва", title), field("Опис", desc));
-
-      // як рахувати прогрес: лише при створенні
-      const kindBox = el("div", "segments tight");
-      const autoBox = el("div", "add-extra");
-      const manualBox = el("div", "add-extra");
-      const metricChips = el("div", "chips");
-      const metricHint = el("p", "muted small metric-hint");
-      const unit = input(a?.unit, { maxLength: 20, placeholder: "₴, сторінок, км…" });
       const progress = input(a?.kind === "manual" ? a.progress : "", { inputMode: "numeric", placeholder: "0" });
-      const target = input(a?.target, { inputMode: "numeric", placeholder: "Напр. 20 або 40000" });
+      const target = input(a?.target, { inputMode: "numeric", placeholder: "Напр. 20" });
       const xp = input(a?.xp ?? DEFAULT_XP, { inputMode: "numeric" });
+
+      // значок біля назви: показуємо обраний, тиск розгортає всі
+      const pick = el("button", "glyph-pick");
+      pick.type = "button";
+      pick.setAttribute("aria-label", "Значок");
+      const glyphBox = el("div", "add-extra");
+      glyphBox.hidden = true;
       const glyphs = el("div", "glyphs");
       const glyphHint = el("p", "muted small metric-hint", "Підібрав за назвою, можна обрати інший.");
+      glyphBox.append(glyphHint, glyphs);
       // поки власник не обрав сам (draft.glyph порожній), символ іде за назвою
       const defaultGlyph = () => guessGlyph(title.value, desc.value, draft.kind, draft.metric);
-
       const drawGlyphs = () => {
         const tier = tierOf(Number(xp.value) || 0);
         const current = draft.glyph || defaultGlyph();
+        pick.innerHTML = badgeSvg({ glyph: current, tier, rank: 0 });
+        pick.classList.toggle("open", !glyphBox.hidden);
         glyphHint.hidden = Boolean(draft.glyph) || !title.value.trim();
+        if (glyphBox.hidden) return;
         glyphs.replaceChildren(...pickableGlyphs().map((g) => {
           const b = el("button", g === current ? "on" : "");
           b.type = "button";
           b.setAttribute("aria-label", g);
           b.innerHTML = badgeSvg({ glyph: g, tier, rank: 0 });
-          b.onclick = () => { draft.glyph = g; drawGlyphs(); };
+          b.onclick = () => { draft.glyph = g; glyphBox.hidden = true; drawGlyphs(); };
           return b;
         }));
       };
-      const drawKind = () => {
-        kindBox.replaceChildren(...[["auto", "Рахує сам"], ["manual", "Вписую сам"]].map(([key, label]) => {
-          const b = el("button", key === draft.kind ? "on" : "", label);
-          b.type = "button";
-          b.disabled = Boolean(a);
-          b.onclick = () => { draft.kind = key; drawKind(); };
-          return b;
-        }));
-        autoBox.hidden = draft.kind !== "auto";
-        manualBox.hidden = draft.kind !== "manual";
-        const m = metrics.find((x) => x.key === draft.metric);
-        chips(metricChips, metrics.filter((x) => !a || x.key === draft.metric).map((x) => ({ key: x.key, label: x.label })),
-          draft.metric, (key) => { if (!a) { draft.metric = key; drawKind(); } });
-        metricHint.textContent = m?.streak
-          ? "Рахується поточна серія: пропуск дня починає її спочатку."
-          : "Рахується лише те, що буде після створення ачівки.";
-        target.placeholder = draft.kind === "auto" ? `Скільки ${m?.unit || ""}`.trim() : "Напр. 40000";
-        drawGlyphs();
-      };
+      pick.onclick = () => { glyphBox.hidden = !glyphBox.hidden; drawGlyphs(); };
+      const titleRow = el("div", "title-row");
+      titleRow.append(pick, title);
+      const titleField = el("label", "", "Назва");
+      titleField.append(titleRow);
+      form.append(titleField, glyphBox, field("Опис", desc));
 
-      autoBox.append(metricChips, metricHint);
-      manualBox.append(field("Що рахуємо", unit), field("Скільки вже є", progress));
-      if (!a) form.append(el("span", "label", "Прогрес"), kindBox);
-      form.append(autoBox, manualBox, field("Ціль", target), field("XP за виконання", xp),
-        el("span", "label", "Значок"));
-      form.append(glyphHint, glyphs);
+      // прогрес: одиниця або «без прогресу»; у давніх з лічильником — лише ціль
+      const pair = el("div", "pair");
+      let unit = null;
+      if (draft.kind === "manual") {
+        unit = el("select");
+        const units = a?.unit && !UNITS.includes(a.unit) ? [a.unit, ...UNITS] : UNITS;
+        [["", "Без прогресу: виконав чи ні"], ...units.map((u) => [u, u])].forEach(([value, label]) => {
+          const o = el("option", "", label);
+          o.value = value;
+          unit.append(o);
+        });
+        unit.value = a ? (isBinary(a) ? "" : a.unit) : "разів";
+        form.append(field("Одиниця прогресу", unit));
+        pair.append(field("Стартовий прогрес", progress), field("Ціль", target));
+        const sync = () => { pair.hidden = unit.value === ""; };
+        unit.addEventListener("change", sync);
+        sync();
+      } else {
+        const m = ach.data.metrics.find((x) => x.key === draft.metric);
+        form.append(el("p", "muted small metric-hint", `Рахує бот: ${m?.label || draft.metric}.`));
+        pair.append(field("Ціль", target));
+      }
+      form.append(pair, field("XP за виконання", xp));
       [xp, title, desc].forEach((node) => node.addEventListener("input", drawGlyphs));
-      drawKind();
+      drawGlyphs();
 
       const error = el("p", "error");
       error.hidden = true;
       const save = el("button", "primary", a ? "Зберегти" : "Створити");
       save.type = "submit";
-      form.append(error, save);
-
-      form.onsubmit = async (event) => {
-        event.preventDefault();
-        const body = {
-          title: title.value, description: desc.value, target: target.value.trim(), xp: xp.value.trim() || DEFAULT_XP,
-          glyph: draft.glyph || defaultGlyph(),
-        };
-        if (!a) Object.assign(body, { kind: draft.kind, metric: draft.metric });
-        if (draft.kind === "manual") Object.assign(body, { unit: unit.value, progress: progress.value.trim() || 0 });
+      const send = async (body) => {
         try {
           ach.data = a
             ? await api("PATCH", `/api/achievements/${a.id}`, body)
@@ -207,6 +206,27 @@ function achEditor(a) {
           error.textContent = e instanceof TypeError ? "Бот офлайн" : e.message;
           error.hidden = false;
         }
+      };
+      // ачівку без прогресу виконують однією кнопкою
+      if (a && isBinary(a)) {
+        const done = el("button", "primary ach-done");
+        done.type = "button";
+        done.append(icon("check", "Виконано!"));
+        done.onclick = () => send({ progress: 1 });
+        form.append(done);
+        save.className = "ghost";
+      }
+      form.append(error, save);
+
+      form.onsubmit = (event) => {
+        event.preventDefault();
+        const body = { title: title.value, description: desc.value, xp: xp.value.trim() || DEFAULT_XP,
+          glyph: draft.glyph || defaultGlyph() };
+        if (!a) body.kind = "manual";
+        if (unit && unit.value === "") Object.assign(body, { unit: "", target: 1, progress: 0 });
+        else if (unit) Object.assign(body, { unit: unit.value, target: target.value.trim(), progress: progress.value.trim() || 0 });
+        else body.target = target.value.trim();
+        send(body);
       };
       if (!a) setTimeout(() => title.focus(), 50);
     }
