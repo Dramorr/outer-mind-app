@@ -3,6 +3,12 @@
 const tg = window.Telegram?.WebApp;
 tg?.ready();
 tg?.expand();
+// Своя темна тема замість теми Telegram: шапку й тло вікна фарбуємо під неї (кольори — з style.css)
+try {
+  tg?.setHeaderColor?.("#1b1529");
+  tg?.setBackgroundColor?.("#120e1c");
+  tg?.setBottomBarColor?.("#1b1529");
+} catch { /* старий клієнт */ }
 
 // ---------- адреса API ----------
 // Хост API бот передає параметром ?api=<base64url> (кнопка «Хаб» у чаті); startapp=<base64url> теж розуміємо.
