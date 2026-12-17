@@ -306,7 +306,22 @@ main {
 .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .toolbar .summary { flex: 1; min-width: 0; margin: 0; }
 .filter-btn { padding: 7px 10px; font-size: 13.75px; color: var(--text); max-width: 55%; }
-.filter-btn .with-px { display: inline-flex; align-items: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filter-btn.active { border-color: var(--accent); color: var(--accent); }
+/* чекбокси фільтра: два рівні стовпці, підпис обрізається трьома крапками, а не переноситься */
+.cb-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.cb {
+  display: flex; align-items: center; gap: 6px; min-width: 0; padding: 9px 8px; cursor: pointer;
+  border: 2px solid var(--line); border-radius: 8px; background: var(--field); color: var(--text); text-align: left;
+  font-size: 13.75px;
+}
+.cb .box { flex: none; width: 18px; height: 18px; border: 2px solid var(--line); border-radius: 5px; display: grid; place-items: center; }
+.cb .box .px { width: 14px; height: 14px; margin: 0; }
+.cb-label { flex: 1; min-width: 0; overflow: hidden; }
+.cb-label .with-px { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cb-count { flex: none; color: var(--hint); }
+.cb.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--field)); }
+.cb.on .box { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 25%, transparent); }
+.filter-btn .with-px { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* свій випадний список: розкривається під полем, без системного вікна */
 .dd { position: relative; }
 .dd-btn {

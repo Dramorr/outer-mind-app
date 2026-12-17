@@ -78,15 +78,19 @@ async function api(method, path, body) {
 }
 
 // ---------- стан ----------
-// filter: що показувати — show («urgent» / «all») і list (ключ списку або null — усі); пам'ятаємо на пристрої
+// filter: urgency — «urgent» / «normal», cats — ключі категорій. Порожній набір — без обмеження;
+// типово фільтра немає. Пам'ятаємо на пристрої
 const savedFilter = (() => {
-  try { return JSON.parse(localStorage.getItem("tasks:filter")) || {}; } catch { return {}; }
+  try {
+    const f = JSON.parse(localStorage.getItem("tasks:filter")) || {};
+    return { urgency: Array.isArray(f.urgency) ? f.urgency : [], cats: Array.isArray(f.cats) ? f.cats : [] };
+  } catch { return { urgency: [], cats: [] }; }
 })();
 const state = {
   tasks: [],
   priorities: [],
   categories: [],
-  filter: { show: savedFilter.show === "all" ? "all" : "urgent", list: savedFilter.list || null },
+  filter: savedFilter,
   editing: null,
 };
 const $ = (id) => document.getElementById(id);
@@ -190,9 +194,11 @@ function metaLine(className, parts) {
 
 // ---------- список ----------
 function visibleTasks() {
-  const { show, list } = state.filter;
-  return state.tasks.filter((t) => (show === "all" || t.urgent) && (!list || t.category === list));
+  const { urgency, cats } = state.filter;
+  return state.tasks.filter((t) => (!urgency.length || urgency.includes(t.urgent ? "urgent" : "normal"))
+    && (!cats.length || cats.includes(t.category)));
 }
+const filterOn = () => state.filter.urgency.length > 0 || state.filter.cats.length > 0;
 
 function taskItem(task) {
   const li = el("li", "task");
@@ -231,54 +237,79 @@ function render() {
   if (overdue) parts.push(["warn", `прострочених: ${overdue}`]);
   parts.push([null, `усього: ${state.tasks.length}`]);
   $("summary").replaceChildren(metaLine("", parts));
-  const { show, list } = state.filter;
-  $("t-filter").replaceChildren(icon("funnel",
-    (show === "urgent" ? "Термінові" : "Усі") + (list ? ` · ${categoryLabel(list)}` : "")));
+  // напис кнопки: що відібрано, або просто «Фільтр»
+  const { urgency, cats } = state.filter;
+  const picked = [
+    ...(urgency.length === 1 ? [urgency[0] === "urgent" ? "Термінові" : "Не термінові"] : []),
+    ...cats.map(categoryLabel),
+  ];
+  $("t-filter").replaceChildren(icon("funnel", picked.length ? picked.join(", ") : "Фільтр"));
+  $("t-filter").classList.toggle("active", filterOn());
 
   // порожньо: значок і підпис посередині; без задач узагалі фільтр ні до чого
   $("t-toolbar").hidden = state.tasks.length === 0;
   $("empty").hidden = tasks.length > 0;
   $("tasks").classList.toggle("is-empty", tasks.length === 0);
   if (!state.tasks.length) emptyState($("empty"), "quest", "Задач немає", "Натисни «+», щоб додати першу");
-  else if (!tasks.length) {
-    emptyState($("empty"), "sparkle", show === "urgent" ? "Термінових задач немає" : "У цьому списку порожньо",
-      "Інші задачі — у фільтрі");
-  }
+  else if (!tasks.length) emptyState($("empty"), "sparkle", "Під фільтр нічого не підходить", "Зміни або скинь фільтр");
 }
 
 // ---------- фільтр ----------
-function setFilter(changes) {
-  Object.assign(state.filter, changes);
-  try { localStorage.setItem("tasks:filter", JSON.stringify(state.filter)); } catch { /* приватний режим */ }
+function setFilter(filter) {
+  state.filter = filter;
+  try { localStorage.setItem("tasks:filter", JSON.stringify(filter)); } catch { /* приватний режим */ }
   tg?.HapticFeedback?.selectionChanged();
   render();
+}
+
+// Пункт-чекбокс: квадратик, іконка, підпис і кількість; сітка в два рівні стовпці
+function checkItem({ name, label, count, on, onToggle }) {
+  const b = el("button", "cb" + (on ? " on" : ""));
+  b.type = "button";
+  b.setAttribute("role", "checkbox");
+  b.setAttribute("aria-checked", String(on));
+  const box = el("span", "box");
+  if (on) box.innerHTML = iconHtml("check");
+  const text = el("span", "cb-label");
+  text.append(name ? icon(name, label) : label);
+  b.append(box, text, el("span", "cb-count", String(count)));
+  b.onclick = onToggle;
+  return b;
 }
 
 function openFilter() {
   openSheet((form) => {
     const head = el("h2");
     head.append(icon("funnel", "Фільтр"));
-    const showBox = el("div", "segments tight");
-    const listBox = el("div", "chips");
+    const urgencyBox = el("div", "cb-grid");
+    const catBox = el("div", "cb-grid");
+    const toggle = (key, value) => {
+      const list = state.filter[key];
+      setFilter({ ...state.filter, [key]: list.includes(value) ? list.filter((v) => v !== value) : [...list, value] });
+      draw();
+    };
     const draw = () => {
       const urgent = state.tasks.filter((t) => t.urgent).length;
-      showBox.replaceChildren(...[["urgent", "flame", `Термінові · ${urgent}`], ["all", "scroll", `Усі · ${state.tasks.length}`]]
-        .map(([key, name, label]) => {
-          const b = el("button", state.filter.show === key ? "on" : "");
-          b.type = "button";
-          b.append(icon(name, label));
-          b.onclick = () => { setFilter({ show: key }); draw(); };
-          return b;
-        }));
-      chips(listBox, [{ key: null, label: "Усі списки", icon: "book" }, ...categoryItems().map((c) => ({
-        ...c, label: `${c.label} · ${state.tasks.filter((t) => t.category === c.key).length}`,
-      }))], state.filter.list, (key) => { setFilter({ list: key }); draw(); });
+      urgencyBox.replaceChildren(...[["urgent", "Термінові", urgent], ["normal", "Не термінові", state.tasks.length - urgent]]
+        .map(([key, label, count]) => checkItem({
+          label, count, on: state.filter.urgency.includes(key), onToggle: () => toggle("urgency", key),
+        })));
+      catBox.replaceChildren(...categoryItems().map((c) => checkItem({
+        name: c.icon, label: c.label, count: state.tasks.filter((t) => t.category === c.key).length,
+        on: state.filter.cats.includes(c.key), onToggle: () => toggle("cats", c.key),
+      })));
+      reset.disabled = !filterOn();
     };
-    draw();
+    const row = el("div", "row");
+    const reset = el("button", "ghost", "Скинути");
+    reset.type = "button";
+    reset.onclick = () => { setFilter({ urgency: [], cats: [] }); draw(); };
     const done = el("button", "primary", "Готово");
     done.type = "submit";
+    row.append(reset, done);
     form.onsubmit = (event) => { event.preventDefault(); closeSheet(); };
-    form.append(head, el("span", "label", "Показати"), showBox, el("span", "label", "Список"), listBox, done);
+    draw();
+    form.append(head, el("span", "label", "Терміновість"), urgencyBox, el("span", "label", "Категорії"), catBox, row);
   });
 }
 $("t-filter").onclick = openFilter;
