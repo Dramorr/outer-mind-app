@@ -9,6 +9,8 @@ try {
   tg?.setBackgroundColor?.("#120e1c");
   tg?.setBottomBarColor?.("#1b1529");
 } catch { /* старий клієнт */ }
+// Прокручується лише main: свайп униз по списку не має згортати застосунок (Bot API 7.7+)
+if (tg?.isVersionAtLeast?.("7.7")) tg.disableVerticalSwipes();
 
 // ---------- адреса API ----------
 // Хост API бот передає параметром ?api=<base64url> (кнопка «Хаб» у чаті); startapp=<base64url> теж розуміємо.
