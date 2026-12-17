@@ -78,13 +78,15 @@ async function api(method, path, body) {
 }
 
 // ---------- стан ----------
+// filter: що показувати — show («urgent» / «all») і list (ключ списку або null — усі); пам'ятаємо на пристрої
+const savedFilter = (() => {
+  try { return JSON.parse(localStorage.getItem("tasks:filter")) || {}; } catch { return {}; }
+})();
 const state = {
   tasks: [],
   priorities: [],
   categories: [],
-  filter: "urgent",
-  list: "buy",
-  add: { priority: "normal", category: "" },
+  filter: { show: savedFilter.show === "all" ? "all" : "urgent", list: savedFilter.list || null },
   editing: null,
 };
 const $ = (id) => document.getElementById(id);
@@ -101,6 +103,65 @@ function el(tag, className, text) {
   if (text !== undefined) node.textContent = text;
   return node;
 }
+
+// Порожній екран: великий значок і підпис посередині (екран дістає клас is-empty)
+function emptyState(node, iconName, text, hint) {
+  node.innerHTML = iconHtml(iconName);
+  node.append(el("p", "", text));
+  if (hint) node.append(el("p", "muted", hint));
+}
+
+// Свій випадний список замість системного <select>: розкривається під полем, у стилі застосунку.
+// Замінює select вузлом з тим самим id; .value і подія change — як у select
+function fancySelect(select) {
+  const wrap = el("div", "dd");
+  if (select.id) wrap.id = select.id;
+  const button = el("button", "dd-btn");
+  button.type = "button";
+  const label = el("span");
+  button.append(label);
+  button.insertAdjacentHTML("beforeend", iconHtml("arrow_d"));
+  const list = el("div", "dd-list");
+  list.hidden = true;
+  const options = [...select.options].map((o) => ({ value: o.value, label: o.textContent }));
+  let value = select.value;
+  const close = () => { list.hidden = true; wrap.classList.remove("open"); };
+  const draw = () => {
+    label.textContent = options.find((o) => o.value === value)?.label ?? "";
+    list.replaceChildren(...options.map((o) => {
+      const item = el("button", o.value === value ? "on" : "", o.label);
+      item.type = "button";
+      item.onclick = (event) => {
+        event.preventDefault();
+        const changed = o.value !== value;
+        value = o.value;
+        close();
+        draw();
+        tg?.HapticFeedback?.selectionChanged();
+        if (changed) wrap.dispatchEvent(new Event("change"));
+      };
+      return item;
+    }));
+  };
+  button.onclick = (event) => {
+    event.preventDefault();
+    const opening = list.hidden;
+    document.querySelectorAll(".dd.open").forEach((d) => d.ddClose());
+    if (!opening) return;
+    list.hidden = false;
+    wrap.classList.add("open");
+    list.querySelector(".on")?.scrollIntoView({ block: "nearest" });
+  };
+  wrap.ddClose = close;
+  Object.defineProperty(wrap, "value", { get: () => value, set: (v) => { value = String(v); draw(); } });
+  wrap.append(button, list);
+  draw();
+  if (select.parentNode) select.replaceWith(wrap);
+  return wrap;
+}
+document.addEventListener("click", (event) => {
+  document.querySelectorAll(".dd.open").forEach((d) => { if (!d.contains(event.target)) d.ddClose(); });
+});
 
 // Пункт: {key, label, icon?} — icon: ім'я піксельної іконки (icons.js)
 function chips(container, items, current, onPick) {
@@ -129,9 +190,8 @@ function metaLine(className, parts) {
 
 // ---------- список ----------
 function visibleTasks() {
-  if (state.filter === "urgent") return state.tasks.filter((t) => t.urgent);
-  if (state.filter === "lists") return state.tasks.filter((t) => t.category === state.list);
-  return state.tasks;
+  const { show, list } = state.filter;
+  return state.tasks.filter((t) => (show === "all" || t.urgent) && (!list || t.category === list));
 }
 
 function taskItem(task) {
@@ -170,20 +230,98 @@ function render() {
   const parts = [["flame", `Термінових: ${urgent}`]];
   if (overdue) parts.push(["warn", `прострочених: ${overdue}`]);
   parts.push([null, `усього: ${state.tasks.length}`]);
-  $("summary").replaceChildren(...(state.tasks.length ? [metaLine("", parts)] : []));
+  $("summary").replaceChildren(metaLine("", parts));
+  const { show, list } = state.filter;
+  $("t-filter").replaceChildren(icon("funnel",
+    (show === "urgent" ? "Термінові" : "Усі") + (list ? ` · ${categoryLabel(list)}` : "")));
+
+  // порожньо: значок і підпис посередині; без задач узагалі фільтр ні до чого
+  $("t-toolbar").hidden = state.tasks.length === 0;
   $("empty").hidden = tasks.length > 0;
-  $("empty").replaceChildren(icon("sparkle", state.filter === "urgent" && state.tasks.length
-    ? "Термінових задач немає" : "Тут порожньо"));
-
-  $("list-chips").hidden = state.filter !== "lists";
-  chips($("list-chips"), categoryItems().map((c) => ({
-    ...c, label: `${c.label} · ${state.tasks.filter((t) => t.category === c.key).length}`,
-  })), state.list, (key) => { state.list = key; render(); });
-
-  chips($("add-priority"), priorityItems(), state.add.priority, (key) => { state.add.priority = key; render(); });
-  chips($("add-category"), [{ key: "", label: "Сам визначу", icon: "wand" }, ...categoryItems()], state.add.category,
-    (key) => { state.add.category = key; render(); });
+  $("tasks").classList.toggle("is-empty", tasks.length === 0);
+  if (!state.tasks.length) emptyState($("empty"), "quest", "Задач немає", "Натисни «+», щоб додати першу");
+  else if (!tasks.length) {
+    emptyState($("empty"), "sparkle", show === "urgent" ? "Термінових задач немає" : "У цьому списку порожньо",
+      "Інші задачі — у фільтрі");
+  }
 }
+
+// ---------- фільтр ----------
+function setFilter(changes) {
+  Object.assign(state.filter, changes);
+  try { localStorage.setItem("tasks:filter", JSON.stringify(state.filter)); } catch { /* приватний режим */ }
+  tg?.HapticFeedback?.selectionChanged();
+  render();
+}
+
+function openFilter() {
+  openSheet((form) => {
+    const head = el("h2");
+    head.append(icon("funnel", "Фільтр"));
+    const showBox = el("div", "segments tight");
+    const listBox = el("div", "chips");
+    const draw = () => {
+      const urgent = state.tasks.filter((t) => t.urgent).length;
+      showBox.replaceChildren(...[["urgent", "flame", `Термінові · ${urgent}`], ["all", "scroll", `Усі · ${state.tasks.length}`]]
+        .map(([key, name, label]) => {
+          const b = el("button", state.filter.show === key ? "on" : "");
+          b.type = "button";
+          b.append(icon(name, label));
+          b.onclick = () => { setFilter({ show: key }); draw(); };
+          return b;
+        }));
+      chips(listBox, [{ key: null, label: "Усі списки", icon: "book" }, ...categoryItems().map((c) => ({
+        ...c, label: `${c.label} · ${state.tasks.filter((t) => t.category === c.key).length}`,
+      }))], state.filter.list, (key) => { setFilter({ list: key }); draw(); });
+    };
+    draw();
+    const done = el("button", "primary", "Готово");
+    done.type = "submit";
+    form.onsubmit = (event) => { event.preventDefault(); closeSheet(); };
+    form.append(head, el("span", "label", "Показати"), showBox, el("span", "label", "Список"), listBox, done);
+  });
+}
+$("t-filter").onclick = openFilter;
+
+// ---------- нова задача ----------
+function newTask() {
+  const add = { priority: "normal", category: "" };
+  openSheet((form) => {
+    const head = el("h2");
+    head.append(icon("quill", "Нова задача"));
+    const title = el("input");
+    Object.assign(title, { maxLength: 200, placeholder: "Що зробити?" });
+    const priority = el("div", "chips");
+    const category = el("div", "chips");
+    const draw = () => {
+      chips(priority, priorityItems(), add.priority, (key) => { add.priority = key; draw(); });
+      chips(category, [{ key: "", label: "Сам визначу", icon: "wand" }, ...categoryItems()], add.category,
+        (key) => { add.category = key; draw(); });
+    };
+    draw();
+    const error = el("p", "error");
+    error.hidden = true;
+    const save = el("button", "primary", "Додати");
+    save.type = "submit";
+    form.append(head, title, el("span", "label", "Пріоритет"), priority, el("span", "label", "Список"), category, error, save);
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      if (!title.value.trim()) return title.focus();
+      try {
+        await api("POST", "/api/tasks", { title: title.value.trim(), priority: add.priority, category: add.category || null });
+        haptic("success");
+        closeSheet();
+        await load();
+      } catch (e) {
+        haptic("error");
+        error.textContent = e instanceof TypeError ? "Бот офлайн" : e.message;
+        error.hidden = false;
+      }
+    };
+    setTimeout(() => title.focus(), 50);
+  });
+}
+$("t-new").onclick = () => { if (state.priorities.length) newTask(); };
 
 async function load() {
   if (!(await apiReady)) {
@@ -237,32 +375,6 @@ function complete(task, li) {
   }).finally(() => li.classList.remove("leaving"));
 }
 
-$("add-title").addEventListener("focus", () => { $("add-extra").hidden = false; });
-$("add-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  const title = $("add-title").value.trim();
-  if (!title) return;
-  run(async () => {
-    await api("POST", "/api/tasks", {
-      title, priority: state.add.priority, category: state.add.category || null,
-    });
-    haptic("success");
-    $("add-title").value = "";
-    $("add-extra").hidden = true;
-    state.add = { priority: "normal", category: "" };
-    $("add-title").blur();
-    await load();
-  });
-});
-
-document.querySelectorAll("#filters button").forEach((button) => {
-  button.onclick = () => {
-    state.filter = button.dataset.filter;
-    document.querySelectorAll("#filters button").forEach((b) => b.classList.toggle("on", b === button));
-    tg?.HapticFeedback?.selectionChanged();
-    render();
-  };
-});
 
 // ---------- налаштування задачі ----------
 function editorChips() {
@@ -303,6 +415,7 @@ function closeEditor() {
   tg?.BackButton?.hide();
 }
 
+fancySelect($("e-rec"));
 $("e-rec").onchange = () => { $("e-rec-text").hidden = $("e-rec").value !== "other"; };
 $("e-nodate").onclick = () => { $("e-date").value = ""; $("e-time").value = ""; };
 $("sheet").addEventListener("click", (event) => { if (event.target === $("sheet")) closeEditor(); });

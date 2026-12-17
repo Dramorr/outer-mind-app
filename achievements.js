@@ -167,13 +167,14 @@ function achEditor(a) {
       const pair = el("div", "pair");
       let unit = null;
       if (draft.kind === "manual") {
-        unit = el("select");
+        const select = el("select");
         const units = a?.unit && !UNITS.includes(a.unit) ? [a.unit, ...UNITS] : UNITS;
         [["", "Без прогресу: виконав чи ні"], ...units.map((u) => [u, u])].forEach(([value, label]) => {
           const o = el("option", "", label);
           o.value = value;
-          unit.append(o);
+          select.append(o);
         });
+        unit = fancySelect(select);
         unit.value = a ? (isBinary(a) ? "" : a.unit) : "разів";
         form.append(field("Одиниця прогресу", unit));
         pair.append(field("Стартовий прогрес", progress), field("Ціль", target));

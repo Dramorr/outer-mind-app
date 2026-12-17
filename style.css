@@ -100,7 +100,6 @@ main {
 }
 .chips button:active, .segments button:active { transform: translateY(1px); }
 .chips button.on { background: color-mix(in srgb, var(--accent) 18%, var(--field)); border-color: var(--accent); color: var(--accent); }
-.lists { margin-top: 8px; }
 
 .segments {
   display: flex; gap: 6px; margin: 14px 0 0;
@@ -295,7 +294,38 @@ main {
   box-shadow: 0 4px 0 #9a5e18, 0 6px 14px rgba(0, 0, 0, .45);
 }
 .fab:active { transform: translateY(2px); box-shadow: 0 2px 0 #9a5e18; }
-#achievements { padding-bottom: 80px; }
+#tasks, #shopping, #achievements { padding-bottom: 80px; }
+/* порожній екран: значок і підпис посередині вільного місця */
+.screen.active.is-empty { display: flex; flex-direction: column; min-height: 100%; }
+/* !important: інакше «#shopping > * + *» з відступом зверху перебиває центрування */
+.empty-state { margin: auto !important; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; color: var(--hint); padding: 24px 16px; }
+.empty-state .px { width: 64px; height: 64px; margin: 0; }
+.empty-state p { margin: 0; max-width: 260px; }
+.empty-state .muted { font-size: 13.75px; }
+/* рядок над задачами: підсумок і кнопка фільтра */
+.toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.toolbar .summary { flex: 1; min-width: 0; margin: 0; }
+.filter-btn { padding: 7px 10px; font-size: 13.75px; color: var(--text); max-width: 55%; }
+.filter-btn .with-px { display: inline-flex; align-items: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* свій випадний список: розкривається під полем, без системного вікна */
+.dd { position: relative; }
+.dd-btn {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 12px; border: 2px solid var(--line); border-radius: 8px; background: var(--field);
+  color: var(--text); text-align: left; cursor: pointer;
+}
+.dd.open .dd-btn { border-color: var(--accent); }
+.dd-btn .px { width: 16px; height: 16px; margin: 0; flex: none; transition: transform .15s; }
+.dd.open .dd-btn .px { transform: scaleY(-1); }
+.dd-list {
+  margin-top: 4px; display: grid; gap: 2px; padding: 4px; max-height: 236px; overflow-y: auto;
+  border: 2px solid var(--line); border-radius: 8px; background: var(--field); animation: fade-in .12s ease-out;
+}
+.dd-list button {
+  border: 0; background: none; text-align: left; padding: 8px 10px; border-radius: 6px;
+  color: var(--text); cursor: pointer; overflow-wrap: anywhere;
+}
+.dd-list button.on { background: color-mix(in srgb, var(--accent) 18%, var(--field)); color: var(--accent); }
 /* назва зі значком ліворуч: значок — кнопка, що розгортає вибір */
 .title-row { display: flex; gap: 8px; align-items: center; }
 .title-row input { flex: 1; min-width: 0; }
@@ -345,7 +375,7 @@ main {
 
 /* ---------- кошик ---------- */
 #shopping > * + * { margin-top: 12px; }
-#s-text { resize: none; overflow: hidden; min-height: 44px; }
+.grow { resize: none; overflow: hidden; min-height: 44px; }
 .section-row { display: flex; justify-content: space-between; align-items: baseline; }
 .section-row .link { font-size: 13.75px; }
 .shop-item { align-items: center; }

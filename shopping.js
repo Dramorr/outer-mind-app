@@ -42,10 +42,13 @@ function renderShopping() {
   $("s-need").replaceChildren(...shop.need.map(shopItem));
   $("s-bought").replaceChildren(...shop.bought.map(shopItem));
   $("s-bought-box").hidden = shop.bought.length === 0;
-  $("s-empty").hidden = shop.need.length > 0;
-  $("s-empty").replaceChildren(shop.bought.length
-    ? icon("sparkle", "Усе куплено!")
-    : icon("basket", "Кошик порожній. Впиши, що треба купити."));
+  // зовсім порожньо — значок посередині; усе куплено — коротко над купленим
+  const empty = !shop.need.length && !shop.bought.length;
+  $("shopping").classList.toggle("is-empty", empty);
+  $("s-empty").hidden = !empty;
+  if (empty) emptyState($("s-empty"), "basket", "Кошик порожній", "Натисни «+» і впиши, що треба купити");
+  $("s-done").hidden = shop.need.length > 0 || empty;
+  $("s-done").replaceChildren(icon("sparkle", "Усе куплено!"));
   $("s-summary").replaceChildren(...(shop.need.length || shop.bought.length
     ? [metaLine("", [["basket", `Купити: ${shop.need.length}`], ["check", `куплено: ${shop.bought.length}`]])]
     : []));
@@ -105,27 +108,42 @@ function editItem(item) {
 }
 
 // ---------- додавання ----------
-const sText = $("s-text");
-function fitText() {
-  sText.style.height = "auto";
-  sText.style.height = `${sText.scrollHeight + 2}px`;
-  $("s-add-btn").hidden = !sText.value.trim();
-}
-sText.addEventListener("input", fitText);
-
-$("s-add").addEventListener("submit", (event) => {
-  event.preventDefault();
-  if (!sText.value.trim()) return;
-  run(async () => {
-    await shopAction("POST", "/api/shopping", { text: sText.value });
-    const added = shop.added?.length || 0;
-    haptic("success");
-    toast(added ? `Додано: ${added}` : "Це вже є в списку", null, "basket");
-    sText.value = "";
-    fitText();
-    sText.blur();
+function newShopping() {
+  openSheet((form) => {
+    const head = el("h2");
+    head.append(icon("basket", "Додати в кошик"));
+    const text = el("textarea", "grow");
+    Object.assign(text, { rows: 2, maxLength: 3000, placeholder: "Молоко, хліб — через кому або з нового рядка" });
+    const fit = () => {
+      text.style.height = "auto";
+      text.style.height = `${text.scrollHeight + 2}px`;
+    };
+    text.addEventListener("input", fit);
+    const error = el("p", "error");
+    error.hidden = true;
+    const save = el("button", "primary");
+    save.type = "submit";
+    save.append(icon("basket", "Додати"));
+    form.append(head, text, error, save);
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      if (!text.value.trim()) return text.focus();
+      try {
+        await shopAction("POST", "/api/shopping", { text: text.value });
+        const added = shop.added?.length || 0;
+        haptic("success");
+        closeSheet();
+        toast(added ? `Додано: ${added}` : "Це вже є в списку", null, "basket");
+      } catch (e) {
+        haptic("error");
+        error.textContent = e instanceof TypeError ? "Бот офлайн" : e.message;
+        error.hidden = false;
+      }
+    };
+    setTimeout(() => text.focus(), 50);
   });
-});
+}
+$("s-new").onclick = newShopping;
 
 $("s-clear").onclick = () => {
   const go = () => run(async () => {
