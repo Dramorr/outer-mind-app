@@ -45,6 +45,7 @@ function achItem(a) {
 
 function renderAchievements() {
   const d = ach.data;
+  Object.assign(GLYPHS, d.glyphs || {}); // символи, які намалював Gemini: живуть у базі бота
   setBadge("achievements", newSince("achievements", d.achievements.map((a) => a.unlocked_at || 0)));
   const into = d.xp - d.level_xp;
   const need = d.next_xp - d.level_xp;
@@ -77,7 +78,8 @@ function renderAchievements() {
 }
 
 // ---------- створення й зміна ----------
-const GLYPH_CHOICES = Object.keys(GLYPHS).filter((g) => g !== "mystery");
+// вшиті символи; намальовані Gemini («ai…») показуємо лише свої — поточний і щойно намальовані
+const builtinGlyphs = () => Object.keys(GLYPHS).filter((g) => g !== "mystery" && !g.startsWith("ai"));
 
 // a = null — нова ачівка
 function achEditor(a) {
@@ -86,6 +88,7 @@ function achEditor(a) {
     ? { ...a }
     : { kind: "auto", metric: metrics[0].key, glyph: null, xp: DEFAULT_XP };
   const locked = Boolean(a?.unlocked_at);
+  const drawn = a?.glyph?.startsWith("ai") ? [a.glyph] : [];
   const defaultGlyph = () => (draft.kind === "auto" ? metrics.find((m) => m.key === draft.metric)?.glyph : "star") || "star";
 
   openSheet((form) => {
@@ -126,7 +129,7 @@ function achEditor(a) {
       const drawGlyphs = () => {
         const tier = tierOf(Number(xp.value) || 0);
         const current = draft.glyph || defaultGlyph();
-        glyphs.replaceChildren(...GLYPH_CHOICES.map((g) => {
+        glyphs.replaceChildren(...[...drawn, ...builtinGlyphs()].map((g) => {
           const b = el("button", g === current ? "on" : "");
           b.type = "button";
           b.setAttribute("aria-label", g);
@@ -155,11 +158,46 @@ function achEditor(a) {
         drawGlyphs();
       };
 
+      // Gemini малює символ за назвою й описом: 2 варіанти, 1–2 хвилини
+      const paint = el("button", "ghost paint");
+      const paintNote = el("p", "muted small metric-hint");
+      paintNote.hidden = true;
+      paint.type = "button";
+      const paintIdle = () => paint.replaceChildren(icon("wand", drawn.length ? "Намалювати ще" : "Намалювати (Gemini)"));
+      paintIdle();
+      paint.onclick = async () => {
+        if (!title.value.trim()) {
+          paintNote.textContent = "Спершу дай ачівці назву: за нею Gemini і малює.";
+          paintNote.hidden = false;
+          return title.focus();
+        }
+        paint.disabled = true;
+        paint.replaceChildren(icon("sparkle", "Малюю… 1–2 хвилини"));
+        paintNote.hidden = true;
+        try {
+          const { variants } = await api("POST", "/api/achievements/draw", { title: title.value, description: desc.value });
+          variants.forEach((v) => { GLYPHS[v.glyph] = v.rows; });
+          drawn.unshift(...variants.map((v) => v.glyph));
+          draft.glyph = variants[0].glyph;
+          paintNote.textContent = "Gemini: " + variants.map((v) => v.idea).join(" · ");
+          haptic("success");
+          drawGlyphs();
+        } catch (e) {
+          haptic("error");
+          paintNote.textContent = e instanceof TypeError ? "Бот офлайн" : e.message;
+        }
+        paintNote.hidden = false;
+        paint.disabled = false;
+        paintIdle();
+      };
+
       autoBox.append(metricChips, metricHint);
       manualBox.append(field("Що рахуємо", unit), field("Скільки вже є", progress));
       if (!a) form.append(el("span", "label", "Прогрес"), kindBox);
       form.append(autoBox, manualBox, field("Ціль", target), field("XP за виконання", xp),
-        el("span", "label", "Значок"), glyphs);
+        el("span", "label", "Значок"));
+      if (ach.data.can_draw) form.append(paint, paintNote);
+      form.append(glyphs);
       xp.addEventListener("input", drawGlyphs);
       drawKind();
 
